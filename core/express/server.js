@@ -230,7 +230,7 @@ function Server(serverConfig = {}) {
       } catch (error) {
         const statusCode = !error.isApplicationError
           ? 500
-          : errorCodeMappings[error.errorCode] || 400;
+          : error.statusCode || errorCodeMappings[error.errorCode] || 400;
 
         const requestLog = createRequestLog(expressRequest);
 
@@ -242,12 +242,24 @@ function Server(serverConfig = {}) {
         appLogger.error(requestLog, `error: ${statusCode} ${method} ${path}`);
 
         responseComponents.statusCode = statusCode;
-        responseComponents.body.status = 'error';
-        responseComponents.body.message = error.isApplicationError
-          ? error.message
-          : 'Some error occured.';
-        responseComponents.body.errors = error.details || undefined;
-        responseComponents.body.data = error.context;
+
+        const businessErrorCodes = ['SL02', 'AC01', 'AC05', 'NF01', 'NF02', 'AC03', 'AC04'];
+
+        if (error.isApplicationError && businessErrorCodes.includes(error.errorCode)) {
+          responseComponents.body.status = 'error';
+          responseComponents.body.message = error.message;
+          responseComponents.body.code = error.errorCode;
+        } else {
+          responseComponents.body.status = 'error';
+          responseComponents.body.message = error.isApplicationError
+            ? error.message
+            : 'Some error occured.';
+          if (error.isApplicationError && error.errorCode) {
+            responseComponents.body.code = error.errorCode;
+          }
+          responseComponents.body.errors = error.details || undefined;
+          responseComponents.body.data = error.context;
+        }
 
         expressResponse.status(responseComponents.statusCode).json(responseComponents.body); // Todo: Add a callback config that can be used to handle this in a custom way.
       } finally {
@@ -273,7 +285,15 @@ function Server(serverConfig = {}) {
     return app(request, response, nextFunction);
   }
 
-  function startServer() {
+  let fallbackHandlersRegistered = false;
+
+  function registerFallbackHandlers() {
+    if (fallbackHandlersRegistered) {
+      return;
+    }
+
+    fallbackHandlersRegistered = true;
+
     app.use((_, res, __) => {
       // Global 404 Catcher
       res.status(404).json({
@@ -289,6 +309,14 @@ function Server(serverConfig = {}) {
         message: 'Some error occurred.',
       });
     });
+  }
+
+  function use(...middleware) {
+    app.use(...middleware);
+  }
+
+  function startServer() {
+    registerFallbackHandlers();
     app.listen(port, () => {
       appLogger(`Listening at port ${port}`);
     });
@@ -298,6 +326,9 @@ function Server(serverConfig = {}) {
     startServer,
     addHandler,
     executeRequest,
+    registerFallbackHandlers,
+    use,
+    app,
   };
 }
 module.exports = Server;
