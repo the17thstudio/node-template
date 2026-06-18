@@ -34,19 +34,26 @@ function generateSlug(title) {
 
   let slug = '';
 
-  Array.from(title.trim()).forEach((char) => {
-    const isWhitespace = [' ', '\t', '\n', '\r'].includes(char);
+  title
+    .trim()
+    .split('')
+    .forEach((char) => {
+      const isWhitespace = char === ' ' || char === '\t' || char === '\n' || char === '\r';
 
-    if (isWhitespace) {
-      if (slug.length > 0 && slug[slug.length - 1] !== '-') {
-        slug += '-';
+      if (isWhitespace) {
+        if (slug.length > 0 && !slug.endsWith('-')) {
+          slug += '-';
+        }
+      } else if (allowed.includes(char)) {
+        slug += char.toLowerCase();
       }
-    } else if (allowed.includes(char)) {
-      slug += char.toLowerCase();
-    }
-  });
+    });
 
-  return slug.replace(/-+$/, '');
+  while (slug.endsWith('-')) {
+    slug = slug.slice(0, -1);
+  }
+
+  return slug;
 }
 
 function serializeCreatorCard(card) {
@@ -69,6 +76,12 @@ function serializeCreatorCard(card) {
 
 async function createCreatorCard(serviceData) {
   const data = validator.validate(serviceData, parsedSpec);
+  appLogger.info(
+    {
+      creator_reference: serviceData.creator_reference,
+    },
+    'create-creator-card'
+  );
 
   try {
     const accessType = data.access_type || 'public';
@@ -80,7 +93,7 @@ async function createCreatorCard(serviceData) {
     }
 
     if (accessType !== 'private' && data.access_code) {
-      throwAppError(CreatorCardMessages.ACCESS_CODE_NOT_ALLOWED, ERROR_CODE.VALIDATIONERR, {
+      throwAppError(CreatorCardMessages.ACCESS_CODE_NOT_REQUIRED, ERROR_CODE.VALIDATIONERR, {
         details: { code: 'AC05' },
       });
     }
@@ -107,7 +120,7 @@ async function createCreatorCard(serviceData) {
       });
 
       if (existingCreatorCard) {
-        throwAppError(CreatorCardMessages.SLUG_ALREADY_EXISTS, ERROR_CODE.DUPLRCRD, {
+        throwAppError(CreatorCardMessages.SLUG_ALREADY_EXISTS, ERROR_CODE.VALIDATIONERR, {
           details: { code: 'SL02' },
         });
       }
@@ -127,6 +140,13 @@ async function createCreatorCard(serviceData) {
     };
 
     const creatorCard = await CreatorCard.create(creatorCardData);
+
+    appLogger.info(
+      {
+        creator_card_id: creatorCard._id,
+      },
+      'creator-card-created'
+    );
 
     return serializeCreatorCard(creatorCard);
   } catch (error) {

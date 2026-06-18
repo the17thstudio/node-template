@@ -14,6 +14,13 @@ const parsedSpec = validator.parse(spec);
 async function getCreatorCard(serviceData, options = {}) {
   const data = validator.validate(serviceData, parsedSpec);
 
+  appLogger.info(
+    {
+      slug: data.slug,
+    },
+    'get-creator-card'
+  );
+
   let result;
 
   try {
@@ -50,6 +57,13 @@ async function getCreatorCard(serviceData, options = {}) {
         },
       });
     }
+
+    appLogger.info(
+      {
+        creator_card_id: creatorCard._id,
+      },
+      'creator-card-retrieved'
+    );
 
     result = {
       id: creatorCard._id,

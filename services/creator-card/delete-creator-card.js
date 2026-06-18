@@ -14,6 +14,13 @@ const parsedSpec = validator.parse(spec);
 
 async function deleteCreatorCard(serviceData) {
   const data = validator.validate(serviceData, parsedSpec);
+  appLogger.info(
+    {
+      creator_reference: data.creator_reference,
+      slug: data.slug,
+    },
+    'delete-creator-card'
+  );
 
   let result;
 
@@ -28,11 +35,16 @@ async function deleteCreatorCard(serviceData) {
       });
     }
 
-    const deleted = await CreatorCard.deleteOne({
+    await CreatorCard.deleteOne({
       query: { slug: data.slug, creator_reference: data.creator_reference },
     });
 
-    appLogger(deleted, 'deleted-log');
+    appLogger.info(
+      {
+        creator_card_id: creatorCard._id,
+      },
+      'creator-card-deleted'
+    );
 
     result = {
       id: creatorCard._id,

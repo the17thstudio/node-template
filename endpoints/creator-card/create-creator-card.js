@@ -15,7 +15,7 @@ module.exports = createHandler({
     const response = await createCreatorCard(payload);
 
     return {
-      status: helpers.http_statuses.HTTP_201_CREATED,
+      status: helpers.http_statuses.HTTP_200_OK,
       message: 'Creator card created successfully',
       data: response,
     };
